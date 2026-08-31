@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 四象限小组件元信息：4x4 格，每 30 分钟刷新一次 -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="250dp"
+    android:minHeight="250dp"
+    android:targetCellWidth="4"
+    android:targetCellHeight="4"
+    android:updatePeriodMillis="1800000"
+    android:initialLayout="@layout/quadrant_widget"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen" />
