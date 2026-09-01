@@ -5,6 +5,7 @@ import 'package:mc_pixel_todo/models/models.dart';
 import 'package:mc_pixel_todo/presentation/quadrant/quadrant_page.dart';
 import 'package:mc_pixel_todo/presentation/todo/task_editor.dart';
 import 'package:mc_pixel_todo/presentation/todo/todo_page.dart';
+import 'package:mc_pixel_todo/presentation/timer/timer_dialog.dart';
 import 'package:mc_pixel_todo/presentation/stats/stats_page.dart';
 import 'package:mc_pixel_todo/state/app_state.dart';
 import 'package:provider/provider.dart';
@@ -582,6 +583,92 @@ void main() {
     expect(app.db.sessions.last.durationSec, 60,
         reason: '记录时长应为计划的 60 秒（不因熄屏丢失）');
     app.dispose();
+  });
+
+  // v1.4.1：专注完成（正/倒计时通用）后任务自动完成
+  test('专注完成后普通任务自动完成', () async {
+    SharedPreferences.setMockInitialValues({});
+    final app = AppModel();
+    app.db.tasks.add(TaskItem(
+      id: 't1',
+      title: '写周报',
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+    ));
+    app.startCountup('t1');
+    app.debugBackdateRunStart(const Duration(minutes: 10));
+    await app.finishTimer(completed: true);
+    expect(app.taskById('t1')!.isDone, isTrue, reason: '专注完成后任务应自动完成');
+    expect(app.db.sessions.last.durationSec, 600);
+    app.dispose();
+  });
+
+  // v1.4.1：每日任务专注完成 → 自动打卡而非永久完成
+  test('专注完成后每日任务自动打卡', () async {
+    SharedPreferences.setMockInitialValues({});
+    final app = AppModel();
+    app.db.tasks.add(TaskItem(
+      id: 'd1',
+      title: '每天喝水',
+      isDaily: true,
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+    ));
+    app.startCountdown('d1', 5);
+    app.debugBackdateRunStart(const Duration(minutes: 5));
+    await app.finishTimer(completed: true);
+    final t = app.taskById('d1')!;
+    expect(t.checkedToday, isTrue, reason: '专注完成应自动打卡');
+    expect(t.isDone, isFalse, reason: '每日任务不应被永久完成');
+    app.dispose();
+  });
+
+  // v1.4.1：计时页点「完成」只关闭一次，不把主页面弹掉（黑屏修复）
+  testWidgets('计时页完成后不黑屏且回到主页', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final app = AppModel();
+    app.db.tasks.add(TaskItem(
+      id: 't1',
+      title: '专注任务',
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+    ));
+    final navKey = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(ChangeNotifierProvider.value(
+      value: app,
+      child: MaterialApp(navigatorKey: navKey, home: const TodoPage()),
+    ));
+    await tester.pump();
+
+    app.startCountup('t1');
+    navKey.currentState!.push(PageRouteBuilder(
+      opaque: false,
+      pageBuilder: (_, __, ___) => const TimerScreen(),
+    ));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // 点击「完成」（限定在计时页内，避免与底层页面同名文本歧义）
+    await tester.tap(find.descendant(
+      of: find.byType(TimerScreen),
+      matching: find.text('完成'),
+    ));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    // 任务自动完成，列表隐藏后显示空状态
+    expect(app.taskById('t1')!.isDone, isTrue);
+    // 主页面仍在栈底（若被多余 pop 弹掉即为黑屏）
+    expect(navKey.currentState!.canPop(), isFalse, reason: '发生了双重 pop（黑屏）');
+    expect(find.text('世界还是空的'), findsOneWidget, reason: '应回到待办主页');
+
+    expect(tester.takeException(), isNull);
+    app.dispose();
+    await tester.pump();
   });
 
   // v1.2：每日打卡 + 习惯养成

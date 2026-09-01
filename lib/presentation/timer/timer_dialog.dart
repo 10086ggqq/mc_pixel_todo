@@ -219,6 +219,7 @@ class TimerScreen extends StatefulWidget {
 
 class _TimerScreenState extends State<TimerScreen> {
   final _commentCtrl = TextEditingController();
+  bool _closing = false; // 防止重复 pop（自动关闭与手动完成只关一次，多关会把主页面弹掉导致黑屏）
 
   @override
   void dispose() {
@@ -230,10 +231,12 @@ class _TimerScreenState extends State<TimerScreen> {
   Widget build(BuildContext context) {
     final app = context.watch<AppModel>();
 
-    // 计时结束后自动关闭并弹出 XP 提示
-    if (!app.timerActive) {
+    // 计时结束后自动关闭并弹出 XP 提示（只执行一次）
+    if (!app.timerActive && !_closing) {
+      _closing = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) Navigator.of(context).pop();
+        if (!mounted) return;
+        Navigator.of(context).pop();
         if (app.timerJustFinished) {
           app.clearJustFinished();
           _showXpToast(context, app.lastXpToast);
@@ -374,6 +377,8 @@ class _TimerScreenState extends State<TimerScreen> {
   }
 
   void _confirm(BuildContext context, AppModel app, bool completed) {
+    if (_closing) return;
+    _closing = true; // 立即置位，阻止 finishTimer 触发的重建再次自动 pop
     final comment = _commentCtrl.text.trim();
     app.finishTimer(completed: completed, comment: comment).then((_) {
       if (!mounted) return;

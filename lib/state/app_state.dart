@@ -183,22 +183,29 @@ class AppModel extends ChangeNotifier {
       // 取消今日打卡（误点纠正，不扣 XP）
       t.checkinDates = t.checkinDates.where((d) => d != today).toList();
     } else {
-      t.checkinDates = [...t.checkinDates, today]..sort();
-      awardXp(_xpForCheckin(t), '每日打卡: ${t.title}', silent: true);
-      settings.comboCount++;
-      if (settings.comboCount >= 5) _unlock('combo_5');
-      _touchDailyStreak();
-      // 习惯达成目标：自动完成并奖励
-      if (t.habitAchieved && !t.isDone) {
-        t
-          ..status = TaskStatus.completed
-          ..completedAt = DateTime.now();
-        awardXp(50 + t.habitTargetDays, '习惯达成 ${t.habitTargetDays} 天: ${t.title}');
-        _unlock('first_task');
-      }
+      _checkinToday(t);
     }
     await _save();
     notifyListeners();
+  }
+
+  /// 今日打卡核心逻辑（手动打卡 / 专注自动完成共用）
+  void _checkinToday(TaskItem t) {
+    final today = TaskItem.dayKey(DateTime.now());
+    if (t.checkinDates.contains(today)) return;
+    t.checkinDates = [...t.checkinDates, today]..sort();
+    awardXp(_xpForCheckin(t), '每日打卡: ${t.title}', silent: true);
+    settings.comboCount++;
+    if (settings.comboCount >= 5) _unlock('combo_5');
+    _touchDailyStreak();
+    // 习惯达成目标：自动完成并奖励
+    if (t.habitAchieved && !t.isDone) {
+      t
+        ..status = TaskStatus.completed
+        ..completedAt = DateTime.now();
+      awardXp(50 + t.habitTargetDays, '习惯达成 ${t.habitTargetDays} 天: ${t.title}');
+      _unlock('first_task');
+    }
   }
 
   int _xpForCheckin(TaskItem t) => 5 + t.priority * 5;
@@ -488,6 +495,22 @@ class AppModel extends ChangeNotifier {
       }
       _touchDailyStreak();
       _checkFocusAchievements();
+    }
+
+    // 专注完成 → 任务自动完成（每日任务改为自动打卡，避免被永久完成）
+    if (completed && task != null && !task.isDone) {
+      if (task.isDaily) {
+        _checkinToday(task);
+      } else {
+        task
+          ..status = TaskStatus.completed
+          ..completedAt = DateTime.now();
+        awardXp(xpForTask(task), '完成任务: ${task.title}');
+        settings.comboCount++;
+        if (settings.comboCount >= 5) _unlock('combo_5');
+        _unlock('first_task');
+        if (db.tasks.where((x) => x.isDone).length >= 100) _unlock('task_100');
+      }
     }
 
     timerJustFinished = auto || (completed && timerElapsedSec >= 60);

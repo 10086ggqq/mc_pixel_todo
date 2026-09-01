@@ -4,7 +4,7 @@
 
 ![License](https://img.shields.io/badge/License-MIT-green.svg)
 ![Stars](https://img.shields.io/github/stars/10086ggqq/mc_pixel_todo?style=social)
-![Version](https://img.shields.io/badge/version-1.4.0-blue.svg)
+![Version](https://img.shields.io/badge/version-1.4.1-blue.svg)
 ![Flutter](https://img.shields.io/badge/Flutter-3.27%2B-02569B?logo=flutter)
 
 一款以 Minecraft 像素美术风格打造的**四象限待办 + 番茄钟专注**管理应用：用「颜色即象限」的直觉方式给任务分派轻重缓急，用经验值与等级系统把「完成任务」变成一场放置方块的冒险。支持 Android / Windows / Web 三端运行，数据本地存储，无需注册、不联网。
@@ -15,7 +15,7 @@
 - [x] **无限层级任务树** —— 任务下可继续嵌套子任务，默认折叠、同级拖拽排序；父任务折叠时以「最后一个未完成子任务」作为封面，当前该做什么一目了然
 - [x] **每日打卡** —— 任意待办可设为「每天做一遍」，当日打卡后自动从今日待办中隐去，并统计连续打卡天数
 - [x] **习惯养成** —— 为每日打卡设定目标天数（如 60 天），卡片上实时显示金色进度条，达成后自动完成并发放额外经验奖励
-- [x] **番茄钟专注计时** —— 双击任务即可进入倒计时/正计时专注模式，熄屏后按墙钟时间结算，时长不丢失；结束后可写复盘笔记
+- [x] **番茄钟专注计时** —— 双击任务即可进入倒计时/正计时专注模式，熄屏后按墙钟时间结算，时长不丢失；专注完成后任务自动勾选，并支持撰写复盘笔记
 - [x] **游戏化成长系统** —— 完成任务 / 打卡 / 专注均获得经验值，自动升级并解锁成就徽章
 - [x] **数据可视化** —— 完成趋势图、四象限分布、专注时长统计、任务词云等多维图表
 - [x] **文件夹管理** —— 多彩文件夹归类任务，计数随「隐藏/显示已完成」动态切换（待办数 / 总数）
@@ -84,7 +84,7 @@ flutter test
 | Dart | 开发语言 | ^3.6.0 |
 | provider | 状态管理（ChangeNotifier + Consumer） | ^6.1.2 |
 | shared_preferences | 本地持久化存储（无后端、纯离线） | ^2.3.3 |
-| google_fonts | 像素字体加载（Press Start 2P 等） | ^6.2.1 |
+| google_fonts | 像素字体（Press Start 2P，已本地打包离线可用） | ^6.2.1 |
 | intl | 日期时间格式化 | ^0.19.0 |
 | file_picker + archive | 数据导入导出（JSON 备份） | ^8.1.6 / ^3.6.1 |
 | path_provider | 各平台文件路径 | ^2.1.4 |
@@ -133,16 +133,16 @@ mc_pixel_todo/
 │       ├── MainActivity.kt             # Android 入口
 │       └── QuadrantWidgetProvider.kt   # 桌面四象限小组件（读取本地数据渲染）
 ├── test/
-│   └── widget_test.dart                # 22 个回归测试（模型/状态/页面）
+│   ├── widget_test.dart                # 25 个回归测试（模型/状态/页面）
+│   └── screenshot_test.dart            # README 截图生成（golden 截图）
 ├── web/                                # Web 平台资源（manifest / 图标）
 ├── windows/                            # Windows 平台工程
+├── google_fonts/                       # 本地打包的像素字体（离线可用）
 ├── asset/                              # 应用图标等静态资源
-└── pubspec.yaml                        # 依赖与版本声明（当前 1.4.0+6）
+└── pubspec.yaml                        # 依赖与版本声明（当前 1.4.1+7）
 ```
 
 ## 效果截图
-
-> 截图待补充，可先运行 `flutter run` 亲身体验。
 
 | 待办主页 | 四象限矩阵 |
 | -------- | ---------- |

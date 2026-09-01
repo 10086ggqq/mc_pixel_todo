@@ -4,7 +4,7 @@
 
 ![License](https://img.shields.io/badge/License-MIT-green.svg)
 ![Stars](https://img.shields.io/github/stars/10086ggqq/mc_pixel_todo?style=social)
-![Version](https://img.shields.io/badge/version-1.4.0-blue.svg)
+![Version](https://img.shields.io/badge/version-1.4.1-blue.svg)
 ![Flutter](https://img.shields.io/badge/Flutter-3.27%2B-02569B?logo=flutter)
 
 A **quadrant-based to-do list and focus timer** wrapped in a nostalgic Minecraft pixel-art skin. Instead of sorting tasks into abstract priority buckets, you drop them into one of four color-coded quadrants — the color *is* the priority. Completing tasks earns XP, levels you up, and unlocks achievements, turning your daily grind into a block-by-block adventure. Runs on Android, Windows, and the Web. Fully offline, no account, no tracking.
@@ -15,7 +15,7 @@ A **quadrant-based to-do list and focus timer** wrapped in a nostalgic Minecraft
 - [x] **Unlimited task nesting** — Subtasks inside subtasks, collapsible by default with drag-to-reorder among siblings. A collapsed parent shows its *last unfinished subtask* as the cover, so the next action is always the first thing you see
 - [x] **Daily check-ins** — Turn any task into a "do it once every day" habit. Checking in hides it from today's list until tomorrow, with a running streak counter
 - [x] **Habit goals** — Attach a target number of days (60, 90, whatever you like) to a daily task. A gold progress bar fills up as you go, and hitting the goal auto-completes the task with bonus XP
-- [x] **Focus timer** — Double-click any task to start a countdown or stopwatch session. Elapsed time is tracked against the wall clock, so locking your phone mid-session won't lose a single second. Wrap up with a written review
+- [x] **Focus timer** — Double-click any task to start a countdown or stopwatch session. Elapsed time is tracked against the wall clock, so locking your phone mid-session won't lose a single second. When a session ends, the task is checked off automatically, with an optional written review
 - [x] **Gamified progression** — XP for completing, checking in, and staying focused. Level up and unlock achievement badges along the way
 - [x] **Analytics dashboard** — Completion trends, quadrant distribution, focus-time stats, and a word cloud built from your task titles
 - [x] **Folders with live counts** — Colorful folders whose badges switch between pending-only and total counts as you toggle "show completed"
@@ -84,7 +84,7 @@ flutter test
 | Dart | Primary language | ^3.6.0 |
 | provider | State management (ChangeNotifier + Consumer) | ^6.1.2 |
 | shared_preferences | Local persistence (fully offline, no backend) | ^2.3.3 |
-| google_fonts | Pixel font loading (Press Start 2P, etc.) | ^6.2.1 |
+| google_fonts | Pixel font (Press Start 2P, bundled locally for offline use) | ^6.2.1 |
 | intl | Date & time formatting | ^0.19.0 |
 | file_picker + archive | JSON backup import / export | ^8.1.6 / ^3.6.1 |
 | path_provider | Platform file paths | ^2.1.4 |
@@ -133,16 +133,16 @@ mc_pixel_todo/
 │       ├── MainActivity.kt             # Android entry point
 │       └── QuadrantWidgetProvider.kt   # Home-screen widget (reads local data)
 ├── test/
-│   └── widget_test.dart                # 22 regression tests (models/state/pages)
+│   ├── widget_test.dart                # 25 regression tests (models/state/pages)
+│   └── screenshot_test.dart            # README screenshot generator (golden captures)
 ├── web/                                # Web platform assets (manifest / icons)
 ├── windows/                            # Windows platform project
+├── google_fonts/                       # Bundled pixel font (works offline)
 ├── asset/                              # App icon & static resources
-└── pubspec.yaml                        # Dependencies & version (currently 1.4.0+6)
+└── pubspec.yaml                        # Dependencies & version (currently 1.4.1+7)
 ```
 
 ## Screenshots
-
-> Screenshots coming soon — run `flutter run` to see it live.
 
 | Todo list | Quadrant matrix |
 | --------- | --------------- |

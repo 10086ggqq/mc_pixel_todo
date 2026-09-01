@@ -2,7 +2,7 @@ name: mc_pixel_todo
 description: "Minecraft 像素风四象限待办与专注管理软件"
 publish_to: 'none'
 
-version: 1.4.0+6
+version: 1.4.1+7
 
 environment:
   sdk: ^3.6.0
@@ -36,3 +36,9 @@ flutter_launcher_icons:
 
 flutter:
   uses-material-design: true
+
+  # 像素字体本地打包（google_fonts 离线方案）：无需运行时联网下载
+  fonts:
+    - family: PressStart2P
+      fonts:
+        - asset: google_fonts/PressStart2P-Regular.ttf
