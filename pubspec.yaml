@@ -20,6 +20,12 @@ dependencies:
   archive: ^3.6.1
   path_provider: ^2.1.4
 
+  # ---- 云同步依赖 ----
+  http: ^1.2.2 # 跨平台 HTTP 客户端（Android/Windows/Web 通用）
+  crypto: ^3.0.6 # AWS Signature V4 所需的 HMAC-SHA256 / SHA256
+  xml: ^6.5.0 # WebDAV PROPFIND 多状态响应解析
+  flutter_secure_storage: ^9.2.2 # AccessKey Secret / WebDAV 密码安全存储
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

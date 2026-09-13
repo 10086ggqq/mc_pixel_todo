@@ -10,6 +10,8 @@ import '../../core/theme.dart';
 import '../../models/models.dart';
 import '../../services/io_service.dart';
 import '../../state/app_state.dart';
+import '../../sync/sync_status.dart';
+import 'cloud_sync_page.dart';
 import 'import_export_page.dart';
 import 'settings_page.dart';
 
@@ -83,6 +85,8 @@ class ProfilePage extends StatelessWidget {
                 const SizedBox(height: 16),
                 const SectionTitle('外观'),
                 _buildThemeSection(context, app, isDark),
+                const SizedBox(height: 16),
+                _buildCloudSyncEntry(context, app, isDark),
                 const SizedBox(height: 16),
                 _buildSettingsEntry(context, isDark),
                 const SizedBox(height: 24),
@@ -438,6 +442,45 @@ class ProfilePage extends StatelessWidget {
           onPressed: () => app.setThemeMode('system'),
         ),
       ],
+    );
+  }
+
+  Widget _buildCloudSyncEntry(BuildContext context, AppModel app, bool isDark) {
+    final sync = app.sync;
+    final statusColor = switch (sync.status) {
+      SyncStatus.idle => _subColor(isDark),
+      SyncStatus.syncing => McPalette.accent,
+      SyncStatus.success => McPalette.grass,
+      SyncStatus.failed => McPalette.danger,
+      SyncStatus.conflict => McPalette.lavaOrange,
+    };
+    final subtitle = sync.isConfigured
+        ? '${sync.status.label} · 点此管理云同步'
+        : '配置阿里云 OSS / S3 或 WebDAV，实现多设备同步';
+    return GestureDetector(
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const CloudSyncPage()),
+      ),
+      child: PixelCard(
+        child: Row(
+          children: [
+            PixelIcon(icon: PxIcon.cloud, size: 20, color: statusColor),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('云同步',
+                      style: bodyFont(size: 14, weight: FontWeight.bold)),
+                  const SizedBox(height: 2),
+                  Text(subtitle, style: bodyFont(size: 11, color: statusColor)),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right, color: _subColor(isDark)),
+          ],
+        ),
+      ),
     );
   }
 

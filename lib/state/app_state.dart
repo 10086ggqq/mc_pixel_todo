@@ -2,8 +2,10 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import '../core/palette.dart';
+import '../data/local_repository.dart';
 import '../data/repository.dart';
 import '../models/models.dart';
+import '../sync/sync_manager.dart';
 
 // ============ 全局应用状态：Single Source of Truth ============
 // 待办、四象限、统计、词云、专注记录全部读写这一份数据
@@ -13,11 +15,26 @@ enum TimerPhase { idle, running, paused }
 class AppModel extends ChangeNotifier {
   final AppDatabase db = AppDatabase();
 
+  /// 云同步管理器：本地优先，云端只作为同步对象存在
+  late final SyncManager sync;
+
   AppModel() {
+    sync = SyncManager(
+      local: LocalRepository(db),
+      onLocalApplied: _onRemoteApplied,
+    );
+    // 同步状态变化（进行中 / 成功 / 失败 / 待确认）需要驱动 UI 刷新
+    sync.addListener(notifyListeners);
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) => _onTick());
   }
 
   Timer? _ticker;
+
+  /// 远端数据写回本地之后：补算连续天数并刷新界面
+  Future<void> _onRemoteApplied() async {
+    _touchDailyStreak();
+    notifyListeners();
+  }
 
   // ---------------- 数据访问 ----------------
   List<Folder> get folders => db.folders;
@@ -39,11 +56,19 @@ class AppModel extends ChangeNotifier {
 
   Future<void> load() async {
     await db.load();
+    // 同步配置 / 密钥 / 增量同步元数据（只影响云同步，不动业务数据）
+    await sync.load();
     _touchDailyStreak();
     notifyListeners();
+    // §38 启动时同步
+    unawaited(sync.syncOnAppStart());
   }
 
-  Future<void> _save() => db.save();
+  Future<void> _save() async {
+    await db.save();
+    // §38 修改后同步：防抖 4 秒，避免每个字段变化都立刻上传
+    sync.scheduleAutoSync();
+  }
 
   // ---------------- 文件夹 ----------------
 
@@ -852,18 +877,27 @@ class AppModel extends ChangeNotifier {
     final map = db.parseImport(content);
     db.applyImport(map, overwrite: overwrite);
     await _save();
+    if (overwrite) {
+      // 本地数据被整体替换：重置同步元数据，但绝不动云端数据（§11 / §28）
+      await sync.onLocalDataReplaced();
+    }
     notifyListeners();
   }
 
   Future<void> clearAllData() async {
     db.clearAll();
     await _save();
+    // 清空后下一次同步会重新询问「使用本地 / 使用云端 / 合并」，
+    // 不会自动把「清空」推到云端把云端数据也删掉（§43 数据保护）
+    await sync.onLocalDataReplaced();
     notifyListeners();
   }
 
   @override
   void dispose() {
     _ticker?.cancel();
+    sync.removeListener(notifyListeners);
+    sync.dispose();
     super.dispose();
   }
 }
