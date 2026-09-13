@@ -6,7 +6,7 @@ import '../models/models.dart';
 
 /// 应用版本号（与 pubspec.yaml 的 version 保持一致）。
 /// 导出备份时写入 `appVersion`，便于日后排查备份来自哪个版本。
-const String kAppVersion = '1.5.0';
+const String kAppVersion = '1.5.1';
 
 class AppDatabase {
   static const _prefsKey = 'mc_pixel_todo_db_v1';

@@ -43,11 +43,3 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
-
-# AI 助手工作目录（个人本地记忆，勿上传）
-.workbuddy/
-
-# 云同步本地凭据（防止误提交 AccessKey / WebDAV 密码）
-**/sync_credentials.json
-**/cloud_sync_config.json
-*.local.json

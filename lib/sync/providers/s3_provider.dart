@@ -20,9 +20,12 @@ import 'cloud_provider.dart';
 //   做法：PUT / GET / DELETE / HEAD / LIST 全部经 _send() 统一签名，
 //        不存在「部分接口未签名」的残缺实现。
 //
-// 寻址：统一使用 path-style（/{bucket}/{key}）。
-//   OSS 的 S3 兼容 API 官方示例即要求 forcePathStyle=true，
-//   R2 / MinIO 同样原生支持，AWS S3 亦兼容，因此无需在 Provider 里做分支。
+// 寻址：按 endpoint 自动选择 path-style / virtual-hosted-style。
+//   阿里云 OSS 对 path-style（https://oss-cn-hangzhou.aliyuncs.com/{bucket}/{key}）
+//   会直接返回 SecondLevelDomainForbidden，必须用
+//   virtual-hosted-style（https://{bucket}.oss-cn-hangzhou.aliyuncs.com/{key}）。
+//   R2 / MinIO / 自建网关则更常依赖 path-style，
+//   因此这里由 _useVirtualHosted 判定，而不是写死一种。
 
 class S3Config {
   /// 例如 https://oss-cn-hangzhou.aliyuncs.com
@@ -109,6 +112,24 @@ class S3Config {
       's3|${_normalizeEndpoint(endpoint)}|${bucket.trim()}|'
       '${normalizeBasePath(basePath)}';
 
+  /// 是否使用 virtual-hosted-style 寻址（https://{bucket}.host/{key}）。
+  ///
+  /// 阿里云 OSS 强制要求 virtual-hosted-style，对 path-style 会返回
+  /// SecondLevelDomainForbidden。AWS S3 同样推荐 virtual-hosted-style。
+  /// R2 / MinIO / 自建网关则通常依赖 path-style，所以按 endpoint 判断，
+  /// 不写死一种寻址方式。
+  bool get useVirtualHostedStyle {
+    final host = Uri.tryParse(_normalizeEndpoint(endpoint))?.host ?? '';
+    if (host.isEmpty) return false;
+    // 阿里云 OSS：oss-cn-hangzhou.aliyuncs.com / bucket.oss-cn-hangzhou.aliyuncs.com
+    if (host.endsWith('.aliyuncs.com')) return true;
+    // AWS S3：s3.ap-northeast-1.amazonaws.com / s3.amazonaws.com
+    if (host == 's3.amazonaws.com' || host.startsWith('s3.') && host.endsWith('.amazonaws.com')) {
+      return true;
+    }
+    return false;
+  }
+
   /// region 留空时自动推导，避免用户填错导致签名被拒
   String get effectiveRegion {
     final explicit = region.trim();
@@ -170,11 +191,37 @@ class S3Provider implements CloudProvider {
 
   Uri get _endpointUri => Uri.parse(_endpoint);
 
-  /// 参与签名的 host（默认端口不带端口号，与 http 库实际发出的 Host 一致）
+  /// 参与签名的 host。
+  ///
+  /// virtual-hosted-style 时，bucket 作为 host 的第一级子域
+  /// （https://{bucket}.oss-cn-hangzhou.aliyuncs.com/{key}），
+  /// 此时 host 必须带 bucket，否则 OSS 返回签名不匹配。
   String get _host {
     final u = _endpointUri;
-    final defaultPort = u.scheme == 'https' ? 443 : 80;
-    return u.port == defaultPort ? u.host : '${u.host}:${u.port}';
+    final base = u.port == 443 || u.port == 80 ? u.host : '${u.host}:${u.port}';
+    if (!_config.useVirtualHostedStyle) return base;
+    final bucket = _config.bucket.trim();
+    if (bucket.isEmpty) return base;
+    // endpoint 已经带 bucket 前缀时不再重复拼接，避免 bucket.bucket.host
+    if (u.host.startsWith('$bucket.')) return base;
+    return '${_bucketHostPrefix(bucket)}${u.host}'
+        '${u.port == 443 || u.port == 80 ? '' : ':${u.port}'}';
+  }
+
+  static String _bucketHostPrefix(String bucket) => '$bucket.';
+
+  /// URL 中实际使用的 host（不含端口，端口交给 scheme 默认值）
+  String get _urlHost {
+    final full = _host;
+    final colon = full.indexOf(':');
+    return colon < 0 ? full : full.substring(0, colon);
+  }
+
+  int? get _urlPort {
+    final full = _host;
+    final colon = full.indexOf(':');
+    if (colon < 0) return null;
+    return int.tryParse(full.substring(colon + 1));
   }
 
   /// endpoint 自带路径前缀时（如 https://example.com/s3）需要保留
@@ -200,16 +247,32 @@ class S3Provider implements CloudProvider {
     return fullKey;
   }
 
+  /// 签名与请求共用的 canonical URI。
+  ///
+  /// path-style：/{bucket}/{key}
+  /// virtual-hosted-style：/{key}（bucket 已在 host 中）
   String _canonicalUri(String fullKey) {
+    if (_config.useVirtualHostedStyle) {
+      // 列出 Bucket（fullKey 为空）时 canonical URI 必须是 "/"，
+      // 而 encodePath 会丢弃空段，这里显式短路。
+      if (fullKey.isEmpty) return '/';
+      return encodePath('/$fullKey');
+    }
     final bucket = _config.bucket.trim();
     final raw = '$_endpointPrefix/$bucket/$fullKey';
-    return encodePath(raw);
+    // path-style 请求 bucket 根时必须保留结尾 '/'，否则 OSS/S3 会当成对象名
+    final encoded = encodePath(raw);
+    return fullKey.isEmpty && !encoded.endsWith('/') ? '$encoded/' : encoded;
   }
 
   Uri _buildUri(String canonicalUri, Map<String, String>? query) {
     final q = _canonicalQuery(query);
-    return Uri.parse(
-      '${_endpointUri.scheme}://$_host$canonicalUri${q.isEmpty ? '' : '?$q'}',
+    return Uri(
+      scheme: _endpointUri.scheme,
+      host: _urlHost,
+      port: _urlPort,
+      path: canonicalUri,
+      query: q.isEmpty ? null : q,
     );
   }
 
@@ -297,6 +360,15 @@ class S3Provider implements CloudProvider {
 
   Never _fail(http.Response resp) {
     final detail = _s3ErrorDetail(resp.body);
+    // 寻址方式错误：与账号权限无关，必须单独提示，否则会被误判成「没有访问权限」
+    if (detail.contains('SecondLevelDomainForbidden')) {
+      throw ConfigurationException(
+        '存储服务要求使用 virtual-hosted-style 寻址（{bucket}.域名），'
+        '当前请求被判定为 path-style。请确认 Endpoint 填写的是区域域名'
+        '（如 https://oss-cn-hangzhou.aliyuncs.com，而不是已带 Bucket 的域名）。',
+        cause: detail,
+      );
+    }
     if (resp.statusCode == 400 && detail.contains('SignatureDoesNotMatch')) {
       throw AuthenticationException(
         '签名校验失败：请检查 AccessKey Secret 与 Region 是否正确。',
@@ -308,6 +380,10 @@ class S3Provider implements CloudProvider {
     }
     if (resp.statusCode == 403 && detail.contains('InvalidAccessKeyId')) {
       throw AuthenticationException('AccessKey 无效，请检查配置。', cause: detail);
+    }
+    if (resp.statusCode == 403 && detail.contains('AccessDenied')) {
+      throw PermissionException('没有访问权限，请检查账号权限或 Bucket 策略。',
+          cause: detail);
     }
     throw SyncException.fromStatus(
       resp.statusCode,

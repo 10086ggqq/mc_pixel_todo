@@ -4,7 +4,7 @@
 
 ![License](https://img.shields.io/badge/License-MIT-green.svg)
 ![Stars](https://img.shields.io/github/stars/10086ggqq/mc_pixel_todo?style=social)
-![Version](https://img.shields.io/badge/version-1.5.0-blue.svg)
+![Version](https://img.shields.io/badge/version-1.5.1-blue.svg)
 ![Flutter](https://img.shields.io/badge/Flutter-3.27%2B-02569B?logo=flutter)
 
 一款以 Minecraft 像素美术风格打造的**四象限待办 + 番茄钟专注**管理应用：用「颜色即象限」的直觉方式给任务分派轻重缓急，用经验值与等级系统把「完成任务」变成一场放置方块的冒险。支持 Android / Windows / Web 三端运行，数据默认本地存储，无需注册；也可选配自己的云存储实现多设备同步。
@@ -35,7 +35,19 @@
 | S3 兼容 | 阿里云 OSS、AWS S3、Cloudflare R2、MinIO、七牛云等 | Endpoint / Bucket / Region / 远程目录 |
 | WebDAV | Nextcloud、ownCloud、坚果云、群晖、Apache mod_dav 等 | 服务器地址 / 用户名 / 密码 / 远程目录 |
 
-S3 侧自行实现了 **AWS Signature Version 4**（HMAC-SHA256，纯 Dart），三端同一套代码；寻址统一走 path-style，因此不同厂商之间无需任何业务分支。
+S3 侧自行实现了 **AWS Signature Version 4**（HMAC-SHA256，纯 Dart），三端同一套代码。
+
+寻址方式按 Endpoint 自动选择，无需手动配置：
+
+| Endpoint | 寻址方式 | 请求 URL 形态 |
+| -------- | -------- | ------------- |
+| `*.aliyuncs.com`（阿里云 OSS） | Virtual Hosted-Style | `https://{bucket}.oss-cn-hangzhou.aliyuncs.com/{key}` |
+| `s3.*.amazonaws.com`（AWS S3） | Virtual Hosted-Style | `https://{bucket}.s3.us-west-2.amazonaws.com/{key}` |
+| R2 / MinIO / 自建网关 | Path-Style | `https://{host}/{bucket}/{key}` |
+
+> **阿里云 OSS 会拒绝 Path-Style 请求**，返回 `SecondLevelDomainForbidden: Please use virtual hosted style to access.`——这不是权限问题，请勿去调整 Bucket 策略。
+>
+> 配置提示：Endpoint 填**区域域名**（如 `https://oss-cn-hangzhou.aliyuncs.com`），不要填已带 Bucket 的域名；Bucket 单独填 `mc-pixel-todo`（不带 `.aliyuncs.com` 后缀）。
 
 ### 同步特性
 
@@ -240,7 +252,7 @@ mc_pixel_todo/
 ├── windows/                            # Windows 平台工程
 ├── google_fonts/                       # 本地打包的像素字体（离线可用）
 ├── asset/                              # 应用图标等静态资源
-└── pubspec.yaml                        # 依赖与版本声明（当前 1.5.0+8）
+└── pubspec.yaml                        # 依赖与版本声明（当前 1.5.1+9）
 ```
 
 ## 效果截图

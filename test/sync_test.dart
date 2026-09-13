@@ -240,7 +240,11 @@ LocalCredentialProvider _credentials() => LocalCredentialProvider(
       ),
     );
 
-const String _s3BucketRoot = '/mc-pixel-todo/mc_pixel_todo';
+/// 阿里云 OSS endpoint 现在走 virtual-hosted-style 寻址，
+/// 请求 URL 形如 https://{bucket}.oss-cn-hangzhou.aliyuncs.com/{key}，
+/// 因此 mock 里进桶的路径不再包含 bucket 一级。
+const String _s3BucketRoot = '/mc_pixel_todo';
+const String _s3BucketPrefix = '/mc_pixel_todo/';
 
 String _listObjectsXml(Iterable<String> paths) {
   final buf = StringBuffer(
@@ -257,6 +261,9 @@ String _listObjectsXml(Iterable<String> paths) {
 }
 
 /// 模拟一台 S3 兼容对象存储（阿里云 OSS / AWS S3 / R2 / MinIO）
+///
+/// 这里按 virtual-hosted-style（OSS 的必须寻址方式）匹配：
+/// bucket 体现在 Host 上，URL path 只含对象 key。
 MockClient _s3Client(Map<String, List<int>> store,
     {List<http.Request>? log}) {
   return MockClient((req) async {
@@ -270,7 +277,10 @@ MockClient _s3Client(Map<String, List<int>> store,
         store.remove(path);
         return http.Response('', 204);
       case 'HEAD':
-        if (path == _s3BucketRoot) return http.Response('', 200);
+        // 桶根：virtual-hosted 时 path 为 '/'，path-style 时为 '/{bucket}/'
+        if (path == '/' || path == _s3BucketPrefix) {
+          return http.Response('', 200);
+        }
         if (!store.containsKey(path)) return http.Response('', 404);
         return http.Response('', 200, headers: {
           'etag': '"${store[path]!.length}"',
@@ -412,12 +422,17 @@ void main() {
       // 4. 连接测试
       expect(await provider.testConnection(), isTrue);
 
-      // 1. 上传（path-style：/{bucket}/{basePath}/{key}）
+      // 1. 上传（OSS 走 virtual-hosted-style：/{basePath}/{key}，bucket 在 Host 上）
       final payload = utf8.encode('{"items":[{"id":"t1"}]}');
       await provider.upload(SyncLayout.dataFile('tasks'), payload,
           contentType: 'application/json');
       const fullKey = '$_s3BucketRoot/data/tasks.json';
       expect(store[fullKey], payload);
+
+      // 寻址方式断言：Host 必须带 bucket，path 不得再出现 bucket 一级
+      expect(log.any((r) => r.url.host == 'mc-pixel-todo.oss-cn-hangzhou.aliyuncs.com'),
+          isTrue);
+      expect(log.any((r) => r.url.path.startsWith('/mc-pixel-todo/')), isFalse);
 
       // §6：不存在「部分接口未签名」的残缺实现
       expect(log, isNotEmpty);
@@ -456,6 +471,82 @@ void main() {
       );
       expect(() => provider.download(SyncLayout.manifestFile),
           throwsA(isA<AuthenticationException>()));
+    });
+
+    // 阿里云 OSS 拒绝 path-style，返回 SecondLevelDomainForbidden。
+    // 这里锁定：OSS/AWS 走 virtual-hosted，R2/MinIO 仍走 path-style。
+    test('寻址方式：OSS / AWS 用 virtual-hosted，R2 / MinIO 用 path-style',
+        () async {
+      Future<http.Request> capture(S3Config config) async {
+        late http.Request captured;
+        final provider = S3Provider(
+          config: config,
+          credentials: _credentials(),
+          client: MockClient((req) async {
+            captured = req;
+            return http.Response('', 200);
+          }),
+        );
+        // basePath 默认 'mc_pixel_todo/'，故对象路径为 /mc_pixel_todo/a.json
+        await provider.upload('a.json', utf8.encode('{}'));
+        return captured;
+      }
+
+      const objectPath = '/mc_pixel_todo/a.json';
+
+      final oss = await capture(const S3Config(
+        endpoint: 'https://oss-cn-hangzhou.aliyuncs.com',
+        bucket: 'mc-pixel-todo',
+        region: 'cn-hangzhou',
+      ));
+      expect(oss.url.host, 'mc-pixel-todo.oss-cn-hangzhou.aliyuncs.com');
+      expect(oss.url.path, objectPath); // bucket 不在 path 里
+      // host 不写进请求头，由 HTTP 客户端按 URI 生成；
+      // 但必须已参与签名，否则 OSS 会返回 SignatureDoesNotMatch。
+      expect(oss.headers['authorization'], contains('SignedHeaders=host;'));
+
+      final aws = await capture(const S3Config(
+        endpoint: 'https://s3.us-west-2.amazonaws.com',
+        bucket: 'my-bucket',
+      ));
+      expect(aws.url.host, 'my-bucket.s3.us-west-2.amazonaws.com');
+      expect(aws.url.path, objectPath);
+
+      final r2 = await capture(const S3Config(
+        endpoint: 'https://abc123.r2.cloudflarestorage.com',
+        bucket: 'my-bucket',
+      ));
+      expect(r2.url.host, 'abc123.r2.cloudflarestorage.com');
+      expect(r2.url.path, '/my-bucket$objectPath');
+
+      final minio = await capture(const S3Config(
+        endpoint: 'http://127.0.0.1:9000',
+        bucket: 'minio',
+      ));
+      expect(minio.url.host, '127.0.0.1');
+      expect(minio.url.port, 9000); // 自建服务端口必须保留
+      expect(minio.url.path, '/minio$objectPath');
+    });
+
+    // endpoint 里已经带了 bucket 前缀时不得重复拼接
+    test('endpoint 已含 bucket 前缀时不重复拼接', () async {
+      const config = S3Config(
+        endpoint: 'https://mc-pixel-todo.oss-cn-hangzhou.aliyuncs.com',
+        bucket: 'mc-pixel-todo',
+        region: 'cn-hangzhou',
+      );
+      late http.Request captured;
+      final provider = S3Provider(
+        config: config,
+        credentials: _credentials(),
+        client: MockClient((req) async {
+          captured = req;
+          return http.Response('', 200);
+        }),
+      );
+      await provider.upload('a.json', utf8.encode('{}'));
+      expect(captured.url.host, 'mc-pixel-todo.oss-cn-hangzhou.aliyuncs.com');
+      expect(captured.url.path, '/mc_pixel_todo/a.json');
     });
   });
 

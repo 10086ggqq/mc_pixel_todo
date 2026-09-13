@@ -4,7 +4,7 @@
 
 ![License](https://img.shields.io/badge/License-MIT-green.svg)
 ![Stars](https://img.shields.io/github/stars/10086ggqq/mc_pixel_todo?style=social)
-![Version](https://img.shields.io/badge/version-1.5.0-blue.svg)
+![Version](https://img.shields.io/badge/version-1.5.1-blue.svg)
 ![Flutter](https://img.shields.io/badge/Flutter-3.27%2B-02569B?logo=flutter)
 
 A **quadrant-based to-do list and focus timer** wrapped in a nostalgic Minecraft pixel-art skin. Instead of sorting tasks into abstract priority buckets, you drop them into one of four color-coded quadrants — the color *is* the priority. Completing tasks earns XP, levels you up, and unlocks achievements, turning your daily grind into a block-by-block adventure. Runs on Android, Windows, and the Web. Local-first and fully usable offline with no account; optionally point it at your own cloud storage to sync across devices.
@@ -35,7 +35,19 @@ Every feature works **fully offline**; cloud sync is an optional extra for keepi
 | S3-compatible | Alibaba Cloud OSS, AWS S3, Cloudflare R2, MinIO, Qiniu | Endpoint / Bucket / Region / remote path |
 | WebDAV | Nextcloud, ownCloud, Jianguoyun, Synology, Apache mod_dav | Server URL / username / password / remote path |
 
-S3 support is a from-scratch **AWS Signature Version 4** implementation (HMAC-SHA256, pure Dart) shared across all three platforms; addressing is uniformly path-style, so no vendor-specific branches are needed.
+S3 support is a from-scratch **AWS Signature Version 4** implementation (HMAC-SHA256, pure Dart) shared across all three platforms.
+
+The addressing style is chosen automatically from the Endpoint — no manual configuration:
+
+| Endpoint | Addressing style | Request URL shape |
+| -------- | ---------------- | ----------------- |
+| `*.aliyuncs.com` (Alibaba Cloud OSS) | Virtual Hosted-Style | `https://{bucket}.oss-cn-hangzhou.aliyuncs.com/{key}` |
+| `s3.*.amazonaws.com` (AWS S3) | Virtual Hosted-Style | `https://{bucket}.s3.us-west-2.amazonaws.com/{key}` |
+| R2 / MinIO / self-hosted gateways | Path-Style | `https://{host}/{bucket}/{key}` |
+
+> **Alibaba Cloud OSS rejects Path-Style requests**, returning `SecondLevelDomainForbidden: Please use virtual hosted style to access.` This is not a permission problem — do not go adjusting your Bucket policy.
+>
+> Configuration tips: put the **regional domain** in Endpoint (e.g. `https://oss-cn-hangzhou.aliyuncs.com`) rather than a domain already containing the bucket; enter the bucket separately as `mc-pixel-todo` (without the `.aliyuncs.com` suffix).
 
 ### What you get
 
@@ -241,7 +253,7 @@ mc_pixel_todo/
 ├── windows/                            # Windows platform project
 ├── google_fonts/                       # Bundled pixel font (works offline)
 ├── asset/                              # App icon & static resources
-└── pubspec.yaml                        # Dependencies & version (currently 1.5.0+8)
+└── pubspec.yaml                        # Dependencies & version (currently 1.5.1+9)
 ```
 
 ## Screenshots
