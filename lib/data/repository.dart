@@ -4,6 +4,10 @@ import '../models/models.dart';
 
 // ============ 数据仓库：本地持久化（Android / Web / Desktop 通用） ============
 
+/// 应用版本号（与 pubspec.yaml 的 version 保持一致）。
+/// 导出备份时写入 `appVersion`，便于日后排查备份来自哪个版本。
+const String kAppVersion = '1.5.0';
+
 class AppDatabase {
   static const _prefsKey = 'mc_pixel_todo_db_v1';
 
@@ -80,7 +84,7 @@ class AppDatabase {
   Map<String, dynamic> exportMap({Map<String, dynamic>? dataOverride}) => {
         'schemaVersion': 1,
         'exportedAt': DateTime.now().toIso8601String(),
-        'appVersion': '1.2.0',
+        'appVersion': kAppVersion,
         'data': dataOverride ??
             {
               'folders': folders.map((e) => e.toJson()).toList(),

@@ -563,6 +563,98 @@ void main() {
     app.dispose();
   });
 
+  // v1.4：移动单任务到目标文件夹
+  test('moveTaskToFolder 迁移任务并更新两侧计数', () async {
+    SharedPreferences.setMockInitialValues({});
+    final app = AppModel();
+    final fA = await app.addFolder('A', colorIndex: 1);
+    final fB = await app.addFolder('B', colorIndex: 2);
+    final t = await app.addTask(title: '待搬运', folderId: fA.id);
+
+    expect(app.pendingCountOf(fA.id), 1);
+    expect(app.pendingCountOf(fB.id), 0);
+
+    final moved = await app.moveTaskToFolder(t.id, fB.id);
+    expect(moved, isTrue, reason: '跨文件夹移动应返回 true');
+    expect(app.taskById(t.id)!.folderId, fB.id, reason: '任务应归入目标文件夹');
+    // 源文件夹计数 -1、目标文件夹计数 +1
+    expect(app.pendingCountOf(fA.id), 0);
+    expect(app.pendingCountOf(fB.id), 1);
+    expect(app.totalCountOf(fA.id), 0);
+    expect(app.totalCountOf(fB.id), 1);
+    // 列表归属也应同步
+    expect(app.topTasksOf(fA.id), isEmpty);
+    expect(app.topTasksOf(fB.id).map((x) => x.id), contains(t.id));
+
+    app.dispose();
+  });
+
+  // v1.4：移动到当前所在文件夹不做任何操作
+  test('moveTaskToFolder 同文件夹不执行任何操作', () async {
+    SharedPreferences.setMockInitialValues({});
+    final app = AppModel();
+    final f = await app.addFolder('A');
+    final t = await app.addTask(title: '原地不动', folderId: f.id);
+    final before = app.taskById(t.id)!.sortOrder;
+
+    final moved = await app.moveTaskToFolder(t.id, f.id);
+    expect(moved, isFalse, reason: '同文件夹应返回 false');
+    expect(app.taskById(t.id)!.folderId, f.id);
+    expect(app.taskById(t.id)!.sortOrder, before, reason: '不应改动 sortOrder');
+    expect(app.pendingCountOf(f.id), 1);
+
+    app.dispose();
+  });
+
+  // v1.4：移动到「无文件夹」（folderId = null）
+  test('moveTaskToFolder 支持移动到无文件夹', () async {
+    SharedPreferences.setMockInitialValues({});
+    final app = AppModel();
+    final f = await app.addFolder('A');
+    final t = await app.addTask(title: '移出', folderId: f.id);
+
+    final moved = await app.moveTaskToFolder(t.id, null);
+    expect(moved, isTrue);
+    expect(app.taskById(t.id)!.folderId, isNull);
+    expect(app.pendingCountOf(f.id), 0);
+    expect(app.pendingCountOf(null), 1);
+
+    app.dispose();
+  });
+
+  // v1.4：子任务被移动后提升为目标文件夹的顶层任务
+  test('moveTaskToFolder 将子任务提升为顶层并归位末尾', () async {
+    SharedPreferences.setMockInitialValues({});
+    final app = AppModel();
+    final fA = await app.addFolder('A');
+    final fB = await app.addFolder('B');
+    final parent = await app.addTask(title: '父任务', folderId: fA.id);
+    final child = await app.addTask(title: '子任务', parentId: parent.id);
+    await app.addTask(title: 'B 已有', folderId: fB.id);
+
+    final moved = await app.moveTaskToFolder(child.id, fB.id);
+    expect(moved, isTrue);
+
+    final c = app.taskById(child.id)!;
+    expect(c.parentId, isNull, reason: '移动后应成为顶层任务');
+    expect(c.folderId, fB.id);
+    // 排在目标文件夹顶层列表末尾
+    final tops = app.topTasksOf(fB.id);
+    expect(tops.last.id, child.id);
+    expect(c.parentId, isNull);
+
+    app.dispose();
+  });
+
+  // v1.4：任务不存在时安全返回 false
+  test('moveTaskToFolder 对不存在的任务返回 false', () async {
+    SharedPreferences.setMockInitialValues({});
+    final app = AppModel();
+    final moved = await app.moveTaskToFolder('ghost', 'f1');
+    expect(moved, isFalse);
+    app.dispose();
+  });
+
   // v1.4：熄屏期间计时按墙钟结算（不再依赖每秒 tick 累加）
   test('熄屏期间倒计时按墙钟自动结算', () async {
     SharedPreferences.setMockInitialValues({});

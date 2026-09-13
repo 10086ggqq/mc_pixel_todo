@@ -282,6 +282,14 @@ class TaskTile extends StatelessWidget {
           ]),
         ),
         const PopupMenuItem(
+          value: 'move',
+          child: Row(children: [
+            Icon(Icons.drive_file_move, size: 18),
+            SizedBox(width: 8),
+            Text('移动到文件夹'),
+          ]),
+        ),
+        const PopupMenuItem(
           value: 'color',
           child: Row(children: [
             Icon(Icons.palette, size: 18),
@@ -316,6 +324,9 @@ class TaskTile extends StatelessWidget {
         case 'subtask':
           showTaskEditor(context, parentId: task.id);
           break;
+        case 'move':
+          _moveToFolder(context, app);
+          break;
         case 'color':
           _pickColor(context, app);
           break;
@@ -324,6 +335,51 @@ class TaskTile extends StatelessWidget {
           break;
       }
     });
+  }
+
+  /// 移动到文件夹：弹像素风选择面板 → 选中目标后挪动任务。
+  ///
+  /// 触发方式与操作菜单一致：桌面端右键、移动端长按。
+  /// 选中的目标与当前文件夹相同时不执行任何操作（面板中该项已禁用，
+  /// 这里再做一次兜底判断，保证不会产生无意义的写入）。
+  Future<void> _moveToFolder(BuildContext context, AppModel app) async {
+    final options = <MoveFolderOption>[
+      MoveFolderOption(
+        id: null,
+        label: '无文件夹',
+        count: app.tasks.where((t) => t.folderId == null).length,
+      ),
+      for (final f in app.folders)
+        MoveFolderOption(
+          id: f.id,
+          label: f.name,
+          count: app.tasks.where((t) => t.folderId == f.id).length,
+          color: kTaskColors[f.colorIndex.clamp(0, kTaskColors.length - 1)]
+              .color,
+        ),
+    ];
+
+    final result = await showMoveFolderDialog(
+      context: context,
+      options: options,
+      currentId: task.folderId,
+    );
+    if (result.isCancelled) return;
+    // 同文件夹兜底：不执行任何操作
+    if (result.folderId == task.folderId) return;
+
+    final moved = await app.moveTaskToFolder(task.id, result.folderId);
+    if (!moved || !context.mounted) return;
+
+    final targetName = result.folderId == null
+        ? '无文件夹'
+        : (app.folderById(result.folderId)?.name ?? '目标文件夹');
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text('✅ 已移动到「$targetName」'),
+        duration: const Duration(seconds: 2),
+      ));
   }
 
   void _pickColor(BuildContext context, AppModel app) {

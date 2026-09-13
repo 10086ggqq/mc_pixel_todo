@@ -832,3 +832,216 @@ class PixelTag extends StatelessWidget {
     );
   }
 }
+
+// ---------- 「移动到文件夹」选择弹窗 ----------
+
+/// 目标文件夹选项：id 为 null 表示「无文件夹」。
+class MoveFolderOption {
+  final String? id;
+  final String label;
+  final int count;
+  final Color? color;
+  const MoveFolderOption({
+    required this.id,
+    required this.label,
+    required this.count,
+    this.color,
+  });
+}
+
+/// 像素风「移动到文件夹」选择弹窗。
+///
+/// - 与文件夹侧栏同一套视觉：彩色方块 + 名称 + 数量徽标
+/// - [currentId] 为当前所在文件夹，会在列表中以「当前」标记并禁用，
+///   点击不做任何操作（满足「同文件夹不执行任何操作」的要求）
+/// - 返回选中的文件夹 id；`null` 表示无文件夹；用户取消时返回
+///   [MoveFolderResult.cancel]
+///
+/// 之所以用包装类型而不是直接返回 `String?`，是因为 `null` 本身是合法
+/// 目标（无文件夹），需要区分「选了无文件夹」和「取消」。
+class MoveFolderResult {
+  final String? folderId;
+  final bool isCancelled;
+  const MoveFolderResult({this.folderId, this.isCancelled = false});
+
+  /// 表示用户取消选择
+  static const MoveFolderResult cancel =
+      MoveFolderResult(isCancelled: true);
+}
+
+Future<MoveFolderResult> showMoveFolderDialog({
+  required BuildContext context,
+  required List<MoveFolderOption> options,
+  required String? currentId,
+  String title = '移动到文件夹',
+}) async {
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  final result = await showPixelDialog<MoveFolderResult>(
+    context: context,
+    title: title,
+    width: 380,
+    child: Padding(
+      padding: const EdgeInsets.all(10),
+      child: options.isEmpty
+          ? Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                '还没有可用的文件夹，先去左侧新建一个吧。',
+                style: bodyFont(
+                    size: 13,
+                    color: isDark ? McPalette.textSubDark : McPalette.textSub),
+              ),
+            )
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < options.length; i++)
+                  _MoveOptionTile(
+                    option: options[i],
+                    isCurrent: options[i].id == currentId,
+                    index: i,
+                    isDark: isDark,
+                  ),
+              ],
+            ),
+    ),
+  );
+  return result ?? MoveFolderResult.cancel;
+}
+
+class _MoveOptionTile extends StatefulWidget {
+  final MoveFolderOption option;
+  final bool isCurrent;
+  final int index;
+  final bool isDark;
+
+  const _MoveOptionTile({
+    required this.option,
+    required this.isCurrent,
+    required this.index,
+    required this.isDark,
+  });
+
+  @override
+  State<_MoveOptionTile> createState() => _MoveOptionTileState();
+}
+
+class _MoveOptionTileState extends State<_MoveOptionTile>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 220),
+  );
+  bool _hovered = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // 逐项错峰淡入 + 轻微下移，营造像素面板逐格点亮的过渡
+    final delay = Duration(milliseconds: 30 * widget.index);
+    Future.delayed(delay, () {
+      if (mounted) _ctrl.forward();
+    });
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = widget.isDark;
+    final sub = isDark ? McPalette.textSubDark : McPalette.textSub;
+    final dot = widget.option.color;
+
+    final bg = widget.isCurrent
+        ? (isDark ? McPalette.deepslateLight : McPalette.grass)
+        : (_hovered
+            ? (isDark ? McPalette.deepslateLight : McPalette.card)
+            : (isDark ? McPalette.cardAltDark : McPalette.cardAlt));
+    final fg = widget.isCurrent
+        ? Colors.white
+        : (isDark ? McPalette.textDark : McPalette.text);
+
+    return FadeTransition(
+      opacity: _ctrl,
+      child: SlideTransition(
+        position: Tween(begin: const Offset(0, -0.12), end: Offset.zero)
+            .animate(CurvedAnimation(
+                parent: _ctrl, curve: Curves.easeOutBack)),
+        child: MouseRegion(
+          cursor: widget.isCurrent
+              ? SystemMouseCursors.forbidden
+              : SystemMouseCursors.click,
+          onEnter: (_) => setState(() => _hovered = true),
+          onExit: (_) => setState(() => _hovered = false),
+          child: GestureDetector(
+            onTap: widget.isCurrent
+                ? null
+                : () => Navigator.of(context).pop(
+                    MoveFolderResult(folderId: widget.option.id)),
+            child: Container(
+              margin: const EdgeInsets.symmetric(vertical: 4),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+              decoration: BoxDecoration(
+                color: bg,
+                border: Border.all(
+                  color: widget.isCurrent
+                      ? McPalette.gold
+                      : (isDark ? McPalette.deepslateLight : McPalette.stoneDark),
+                  width: widget.isCurrent ? 3 : 2,
+                ),
+              ),
+              child: Row(
+                children: [
+                  if (dot != null) ...[
+                    Container(width: 12, height: 12, color: dot),
+                    const SizedBox(width: 8),
+                  ] else ...[
+                    // 「无文件夹」用虚线方块占位，保持左侧对齐一致
+                    Container(
+                      width: 12,
+                      height: 12,
+                      decoration: BoxDecoration(
+                        border: Border.all(
+                            color: widget.isCurrent ? Colors.white70 : sub,
+                            width: 2),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  Expanded(
+                    child: Text(
+                      widget.option.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: bodyFont(
+                          size: 13,
+                          color: fg,
+                          weight: widget.isCurrent
+                              ? FontWeight.bold
+                              : FontWeight.normal),
+                    ),
+                  ),
+                  if (widget.isCurrent) ...[
+                    Text('当前',
+                        style: pixelFont(size: 8, color: Colors.white)),
+                    const SizedBox(width: 8),
+                  ],
+                  Text('${widget.option.count}',
+                      style: pixelFont(
+                          size: 9,
+                          color: widget.isCurrent ? Colors.white : sub)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

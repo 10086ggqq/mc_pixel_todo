@@ -2,7 +2,7 @@ name: mc_pixel_todo
 description: "Minecraft 像素风四象限待办与专注管理软件"
 publish_to: 'none'
 
-version: 1.4.1+7
+version: 1.5.0+8
 
 environment:
   sdk: ^3.6.0

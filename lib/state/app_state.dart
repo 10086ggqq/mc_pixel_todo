@@ -363,6 +363,30 @@ class AppModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 把单个任务移动到目标文件夹。
+  ///
+  /// - [folderId] 为 null 表示移动到「无文件夹」
+  /// - 移动后提升为该文件夹下的顶层任务（清空 parentId），
+  ///   并排到目标文件夹顶层列表末尾
+  /// - 若目标文件夹与当前所在文件夹相同，则不执行任何操作，返回 false
+  ///
+  /// 返回 true 表示确实发生了移动（调用方据此决定是否提示），
+  /// 返回 false 表示未变更（同文件夹 / 任务不存在）。
+  Future<bool> moveTaskToFolder(String id, String? folderId) async {
+    final t = taskById(id);
+    if (t == null) return false;
+
+    // 已在目标文件夹，且本就是顶层：无需任何操作
+    if (t.folderId == folderId && t.parentId == null) return false;
+
+    t.folderId = folderId;
+    t.parentId = null;
+    t.sortOrder = topTasksOf(folderId).length;
+    await _save();
+    notifyListeners();
+    return true;
+  }
+
   /// 同级拖拽排序
   Future<void> reorderTask(String id, int oldIndex, int newIndex) async {
     final t = taskById(id);

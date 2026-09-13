@@ -4,7 +4,7 @@
 
 ![License](https://img.shields.io/badge/License-MIT-green.svg)
 ![Stars](https://img.shields.io/github/stars/10086ggqq/mc_pixel_todo?style=social)
-![Version](https://img.shields.io/badge/version-1.4.1-blue.svg)
+![Version](https://img.shields.io/badge/version-1.5.0-blue.svg)
 ![Flutter](https://img.shields.io/badge/Flutter-3.27%2B-02569B?logo=flutter)
 
 A **quadrant-based to-do list and focus timer** wrapped in a nostalgic Minecraft pixel-art skin. Instead of sorting tasks into abstract priority buckets, you drop them into one of four color-coded quadrants — the color *is* the priority. Completing tasks earns XP, levels you up, and unlocks achievements, turning your daily grind into a block-by-block adventure. Runs on Android, Windows, and the Web. Local-first and fully usable offline with no account; optionally point it at your own cloud storage to sync across devices.
@@ -241,7 +241,7 @@ mc_pixel_todo/
 ├── windows/                            # Windows platform project
 ├── google_fonts/                       # Bundled pixel font (works offline)
 ├── asset/                              # App icon & static resources
-└── pubspec.yaml                        # Dependencies & version (currently 1.4.1+7)
+└── pubspec.yaml                        # Dependencies & version (currently 1.5.0+8)
 ```
 
 ## Screenshots

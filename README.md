@@ -4,7 +4,7 @@
 
 ![License](https://img.shields.io/badge/License-MIT-green.svg)
 ![Stars](https://img.shields.io/github/stars/10086ggqq/mc_pixel_todo?style=social)
-![Version](https://img.shields.io/badge/version-1.4.1-blue.svg)
+![Version](https://img.shields.io/badge/version-1.5.0-blue.svg)
 ![Flutter](https://img.shields.io/badge/Flutter-3.27%2B-02569B?logo=flutter)
 
 一款以 Minecraft 像素美术风格打造的**四象限待办 + 番茄钟专注**管理应用：用「颜色即象限」的直觉方式给任务分派轻重缓急，用经验值与等级系统把「完成任务」变成一场放置方块的冒险。支持 Android / Windows / Web 三端运行，数据默认本地存储，无需注册；也可选配自己的云存储实现多设备同步。
@@ -240,7 +240,7 @@ mc_pixel_todo/
 ├── windows/                            # Windows 平台工程
 ├── google_fonts/                       # 本地打包的像素字体（离线可用）
 ├── asset/                              # 应用图标等静态资源
-└── pubspec.yaml                        # 依赖与版本声明（当前 1.4.1+7）
+└── pubspec.yaml                        # 依赖与版本声明（当前 1.5.0+8）
 ```
 
 ## 效果截图
